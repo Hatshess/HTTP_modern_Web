@@ -1,11 +1,21 @@
 package ru.netology;
 
-import java.io.*;
+import org.apache.http.NameValuePair;
+import org.apache.http.client.utils.URLEncodedUtils;
+
+import java.io.BufferedOutputStream;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
 public class Server {
     private final int port;
@@ -64,7 +74,24 @@ public class Server {
         if (parts.length != 3) return null;
 
         String method = parts[0];
-        String path = parts[1];
+        String uri = parts[1];
+
+        int queryIndex = uri.indexOf('?');
+        String path;
+        Map<String, List<String>> queryParams = new HashMap<>();
+
+        if (queryIndex != -1) {
+            path = uri.substring(0, queryIndex);
+            String queryString = uri.substring(queryIndex + 1);
+            List<NameValuePair> pairs = URLEncodedUtils.parse(queryString, StandardCharsets.UTF_8);
+            queryParams = pairs.stream()
+                    .collect(Collectors.groupingBy(
+                            NameValuePair::getName,
+                            Collectors.mapping(NameValuePair::getValue, Collectors.toList())
+                    ));
+        } else {
+            path = uri;
+        }
 
         Headers headers = new Headers();
         String line;
@@ -78,20 +105,35 @@ public class Server {
         }
 
         String contentLengthStr = headers.get("content-length");
-        int contentLength = contentLengthStr != null ? Integer.parseInt(contentLengthStr) : 0;
+        int contentLength = (contentLengthStr != null)
+                ? Integer.parseInt(contentLengthStr)
+                : 0;
 
         byte[] body = new byte[contentLength];
         for (int i = 0; i < contentLength; i++) {
             body[i] = (byte) in.read();
         }
 
-        return new Request(method, path, headers, body);
+        Map<String, List<String>> formParams = new HashMap<>();
+        String contentType = headers.get("content-type");
+        if (contentType != null && contentType.contains("application/x-www-form-urlencoded")) {
+            String bodyStr = new String(body, StandardCharsets.UTF_8);
+            List<NameValuePair> pairs = URLEncodedUtils.parse(bodyStr, StandardCharsets.UTF_8);
+            formParams = pairs.stream()
+                    .collect(Collectors.groupingBy(
+                            NameValuePair::getName,
+                            Collectors.mapping(NameValuePair::getValue, Collectors.toList())
+                    ));
+        }
+
+        return new Request(method, path, queryParams, headers, body, formParams);
     }
+
 
     private Handler findHandler(String method, String path) {
         Map<String, Handler> methodHandlers = handlers.get(method);
         if (methodHandlers == null) return null;
-        return methodHandlers.get(path);
+        return methodHandlers.get(path);  // ищем только по path (без query string)
     }
 
     private void sendError(BufferedOutputStream out, int code, String message) throws IOException {

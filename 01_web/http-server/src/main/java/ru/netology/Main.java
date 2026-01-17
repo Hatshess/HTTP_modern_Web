@@ -1,40 +1,39 @@
 package ru.netology;
 
 import java.io.IOException;
+import java.util.List;
 
 public class Main {
   public static void main(String[] args) throws IOException {
-    var server = new Server(9999);
+    var server = new Server(8080);
 
-    // Обработчик для GET /messages
-    server.addHandler("GET",
-            "/messages",
-            (request,
-             out) -> {
+    server.addHandler("POST", "/login", (request, responseStream) -> {
+      String username = request.getPostParam("username");
+      String password = request.getPostParam("password");
+
+      List<String> hobbies = request.getPostParams("hobby");
+      
+      StringBuilder responseBody = new StringBuilder();
+      responseBody.append("Данные из формы:\n");
+      responseBody.append("Логин: ").append(username != null ? username : "не указан").append("\n");
+      responseBody.append("Пароль: ").append(password != null ? password : "не указан").append("\n");
+      responseBody.append("Хобби:\n");
+      for (String hobby : hobbies) {
+        responseBody.append("- ").append(hobby).append("\n");
+      }
+
       String response = "HTTP/1.1 200 OK\r\n" +
-              "Content-Type: text/plain\r\n" +
-              "Content-Length: 13\r\n" +
+              "Content-Type: text/plain; charset=utf-8\r\n" +
+              "Content-Length: " + responseBody.length() + "\r\n" +
               "Connection: close\r\n" +
               "\r\n" +
-              "Hello, world!";
-      out.write(response.getBytes());
-      out.flush();
+              responseBody;
+
+      responseStream.write(response.getBytes());
+      responseStream.flush();
     });
 
-    // Обработчик для POST /messages
-    server.addHandler("POST", "/messages", (request,
-                                            out) -> {
-      String body = new String(request.getBody());
-      String response = "HTTP/1.1 200 OK\r\n" +
-              "Content-Type: text/plain\r\n" +
-              "Content-Length: " + (body.length() + 7) + "\r\n" +
-              "Connection: close\r\n" +
-              "\r\n" +
-              "Echo: " + body;
-      out.write(response.getBytes());
-      out.flush();
-    });
-
+    System.out.println("Сервер запущен на порту 8080...");
     server.listen();
   }
 }
