@@ -13,4 +13,12 @@ public class Headers {
     public String get(String key) {
         return map.get(key.toLowerCase());
     }
+
+    // Новый метод: возвращает значение или дефолтное, если ключа нет
+    public String getOrDefault(String key, String defaultValue) {
+        String value = get(key);
+        return (value != null) ? value : defaultValue;
+    }
 }
+
+
