@@ -74,9 +74,8 @@ public class Server {
         if (parts.length != 3) return null;
 
         String method = parts[0];
-        String uri = parts[1];  // может содержать ?query=string
+        String uri = parts[1];
 
-        // Разделяем путь и query string
         int queryIndex = uri.indexOf('?');
         String path;
         Map<String, List<String>> queryParams = new HashMap<>();
@@ -105,14 +104,31 @@ public class Server {
             }
         }
 
-        int contentLength = Integer.parseInt(headers.getOrDefault("content-length", "0"));
+        String contentLengthStr = headers.get("content-length");
+        int contentLength = (contentLengthStr != null)
+                ? Integer.parseInt(contentLengthStr)
+                : 0;
+
         byte[] body = new byte[contentLength];
         for (int i = 0; i < contentLength; i++) {
             body[i] = (byte) in.read();
         }
 
-        return new Request(method, path, queryParams, headers, body);
+        Map<String, List<String>> formParams = new HashMap<>();
+        String contentType = headers.get("content-type");
+        if (contentType != null && contentType.contains("application/x-www-form-urlencoded")) {
+            String bodyStr = new String(body, StandardCharsets.UTF_8);
+            List<NameValuePair> pairs = URLEncodedUtils.parse(bodyStr, StandardCharsets.UTF_8);
+            formParams = pairs.stream()
+                    .collect(Collectors.groupingBy(
+                            NameValuePair::getName,
+                            Collectors.mapping(NameValuePair::getValue, Collectors.toList())
+                    ));
+        }
+
+        return new Request(method, path, queryParams, headers, body, formParams);
     }
+
 
     private Handler findHandler(String method, String path) {
         Map<String, Handler> methodHandlers = handlers.get(method);

@@ -2,36 +2,25 @@ package ru.netology;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 
 public class Main {
   public static void main(String[] args) throws IOException {
-
     var server = new Server(8080);
 
-    // Регистрируем хендлер для метода GET и пути /messages
-    server.addHandler("GET", "/messages", (request, responseStream) -> {
-      // Получаем параметры из Query String
-      String lastParam = request.getQueryParam("last");
-      String limitParam = request.getQueryParam("limit");
+    server.addHandler("POST", "/login", (request, responseStream) -> {
+      String username = request.getPostParam("username");
+      String password = request.getPostParam("password");
 
-
+      List<String> hobbies = request.getPostParams("hobby");
+      
       StringBuilder responseBody = new StringBuilder();
-      responseBody.append("Получены параметры:\n");
-      responseBody.append("last = ").append(lastParam != null ? lastParam : "не указан").append("\n");
-      responseBody.append("limit = ").append(limitParam != null ? limitParam : "не указан").append("\n");
-
-
-      responseBody.append("\nВсе значения параметра 'last':\n");
-      for (String value : request.getQueryParams("last")) {
-        responseBody.append("- ").append(value).append("\n");
+      responseBody.append("Данные из формы:\n");
+      responseBody.append("Логин: ").append(username != null ? username : "не указан").append("\n");
+      responseBody.append("Пароль: ").append(password != null ? password : "не указан").append("\n");
+      responseBody.append("Хобби:\n");
+      for (String hobby : hobbies) {
+        responseBody.append("- ").append(hobby).append("\n");
       }
-
-      responseBody.append("\nВсе параметры запроса:\n");
-      for (Map.Entry<String, List<String>> entry : request.getAllQueryParams().entrySet()) {
-        responseBody.append(entry.getKey()).append(" = ").append(entry.getValue()).append("\n");
-      }
-
 
       String response = "HTTP/1.1 200 OK\r\n" +
               "Content-Type: text/plain; charset=utf-8\r\n" +
@@ -40,13 +29,11 @@ public class Main {
               "\r\n" +
               responseBody;
 
-      // Отправляем ответ клиенту
       responseStream.write(response.getBytes());
       responseStream.flush();
     });
 
-
-    System.out.println("Запуск сервера на порту 8080...");
+    System.out.println("Сервер запущен на порту 8080...");
     server.listen();
   }
 }
